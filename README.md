@@ -1,0 +1,92 @@
+# dinbox 运行说明
+
+`dinbox/` 是独立的测试仓库，用于构建临时 DinD 容器；镜像和容器默认仍命名为 `dindbox`。完整设计、安全警告和参数说明见 [dinbox-PR.md](dinbox-PR.md)。
+
+## 默认登录
+
+仓库内提供测试用 PEM 密钥对：
+
+```text
+dindbox.pem       # 私钥，测试专用
+dindbox.pem.pub   # 公钥，构建时写入镜像
+```
+
+默认使用密钥登录：
+
+```bash
+make ssh
+# 等价于：ssh -i dindbox.pem -p 7022 root@127.0.0.1
+```
+
+如果从 Linux/macOS 检出仓库，先执行：
+
+```bash
+chmod 600 dindbox.pem
+```
+
+密码登录仍保留为兜底：用户 `root`，密码 `test`。该密钥和密码只用于隔离测试环境，不要用于生产。
+
+## 默认绑定
+
+`BIND_IP` 默认是 `0.0.0.0`：
+
+| 变量 | 默认值 | 映射 |
+|---|---|---|
+| `SSH_PORT` | `7022` | `0.0.0.0:7022 -> 容器 22` |
+| `HTTP_PORT` | `7080` | `0.0.0.0:7080 -> 容器 80` |
+| `HTTPS_PORT` | `7433` | `0.0.0.0:7433 -> 容器 443` |
+
+跨机器使用时可覆盖：
+
+```bash
+make BIND_IP=127.0.0.1 run
+```
+
+## 数据卷
+
+`makefile` 中的默认卷：
+
+| 变量 | 默认值 | 容器路径 |
+|---|---|---|
+| `DATA_VOLUME` | `svc-dind-test-data` | `/var/lib/docker` |
+| `WORK_VOLUME` | `svc-dind-test-work` | `/workspace` |
+
+`make run` 通过 `docker run -v` 使用这两个命名卷。**Docker 会在首次引用时自动创建不存在的命名卷**，Makefile 不预先执行 `docker volume create`。
+
+`make stop`、`make rm`、`make down` 只操作容器，不删除卷。复用相同卷名会保留：
+
+- 内层 Docker 的镜像、容器、网络和相关数据；
+- `/workspace` 中的测试文件。
+
+同一个 `DATA_VOLUME` 不能同时挂载给两个 dindbox 容器。重建前先执行 `make down`，确认旧容器已经停止。
+
+如需显式创建（可选，命令是幂等的）：
+
+```bash
+docker volume create svc-dind-test-data
+docker volume create svc-dind-test-work
+```
+
+删除卷会丢失内层 Docker 数据，属于破坏性操作；Makefile 不提供删除卷的 target，需由操作者手工执行 `docker volume rm`，并自行确认卷名。
+
+## 常用命令
+
+```bash
+make pull       # 拉取基础镜像
+make build      # 构建 dindbox:latest
+make run        # 构建并启动 dindbox
+make ssh        # 使用测试 PEM 密钥登录
+make status     # 查看容器状态
+make logs       # 查看日志
+make stop       # 停止容器
+make rm         # 移除容器，保留数据卷
+make down       # stop + rm，保留数据卷
+```
+
+## 镜像内工具
+
+除 DinD 基础环境外，镜像还包含 `git`、`vim`、`nano`、`less`、`jq`、`htop`、`iproute2`、`net-tools`、`bind-tools`、`rsync`、`unzip`、`python3`、`sqlite`、`socat` 等常用排查工具。完整列表见 [dockerfile](dockerfile)。
+
+## 安全提醒
+
+镜像使用 `--privileged`、root 密码 `test`，并提交测试用私钥；只允许在隔离测试网络中使用。
