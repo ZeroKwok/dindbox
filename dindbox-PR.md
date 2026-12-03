@@ -82,6 +82,7 @@ chmod 600 dindbox.pem
 
 ```bash
 docker build \
+  -f dockerfile \
   --build-arg SSH_PUBKEY=dindbox.pem.pub \
   -t dindbox:latest \
   .
@@ -94,6 +95,8 @@ make SSH_PUBKEY=another-key.pub build
 ```
 
 `SSH_KEY`、`SSH_PUBKEY`、`SSH_HOST`、`BIND_IP`、端口和卷名都可以在命令行覆盖。
+
+`make pull` 拉取 `dockerfile` 中 `FROM` 指定的基础镜像。
 
 ## Dockerfile 行为
 
@@ -114,17 +117,16 @@ make SSH_PUBKEY=another-key.pub build
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `DOCKER` | `docker` | Docker 命令；需要 sudo 时用 `DOCKER='sudo -n docker'` |
-| `BASE_IMAGE` | `docker:29.1.3-dind` | 基础镜像 |
 | `IMAGE` | `dindbox:latest` | 构建出的镜像 |
 | `CONTAINER` | `dindbox` | 容器名 |
 | `BIND_IP` | `0.0.0.0` | 端口绑定地址 |
 | `SSH_HOST` | `127.0.0.1` | `make ssh` 的连接地址 |
 | `SSH_KEY` | `dindbox.pem` | 测试私钥 |
 | `SSH_PUBKEY` | `dindbox.pem.pub` | 构建时写入镜像的公钥 |
-| `DATA_VOLUME` | `svc-dind-test-data` | 内层 Docker 数据卷 |
-| `WORK_VOLUME` | `svc-dind-test-work` | `/workspace` 数据卷 |
+| `DATA_VOLUME` | `dindbox-test-data` | 内层 Docker 数据卷 |
+| `WORK_VOLUME` | `dindbox-test-work` | `/workspace` 数据卷 |
 
-目标：`help`、`pull`、`build`、`run`、`stop`、`rm`、`down`、`status`、`logs`、`ssh`。
+可用目标见 `make help`。
 
 数据卷的自动创建、复用和清理边界见 [README.md](README.md)。
 
@@ -139,10 +141,6 @@ make ssh
 # 容器内执行：docker version
 ```
 
-## 回滚
+## 停止与清理
 
-```bash
-make down
-```
-
-只移除容器，不删除数据卷；不会影响宿主机已有的 Docker 服务或其他容器。删除卷属于破坏性操作，需操作者手工确认。
+`make down` 移除容器并保留数据卷。`make down-volumes` 同时删除两个指定的命名卷，供测试结束后清空环境，具体用法见 [README.md](README.md#数据卷)。

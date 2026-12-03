@@ -2,7 +2,6 @@ SHELL := /bin/sh
 
 DOCKER ?= docker
 
-BASE_IMAGE ?= docker:29.1.3-dind
 IMAGE ?= dindbox:latest
 CONTAINER ?= dindbox
 
@@ -14,30 +13,30 @@ SSH_HOST ?= 127.0.0.1
 SSH_KEY ?= dindbox.pem
 SSH_PUBKEY ?= dindbox.pem.pub
 
-DATA_VOLUME ?= svc-dind-test-data
-WORK_VOLUME ?= svc-dind-test-work
+DATA_VOLUME ?= dindbox-test-data
+WORK_VOLUME ?= dindbox-test-work
 
 REGISTRY_MIRRORS ?= --registry-mirror=https://docker.1ms.run/ --registry-mirror=https://dockerproxy.net/ --registry-mirror=https://proxy.vvvv.ee/ --registry-mirror=https://dockerproxy.link/
 
-.PHONY: help pull build run stop rm down status logs ssh
+.PHONY: help pull build run stop rm down down-volumes status logs ssh
 
 help:
 	@printf '%s\n' \
 		'Usage: make <target>' \
 		'' \
-		'  pull    Pull $(BASE_IMAGE)' \
+		'  pull    Pull the base image from ./dockerfile' \
 		'  build   Build $(IMAGE) from ./dockerfile' \
 		'  run     Build and start $(CONTAINER) in privileged DinD mode' \
 		'  stop    Stop $(CONTAINER)' \
 		'  rm      Force-remove $(CONTAINER) (volumes are kept)' \
 		'  down    stop + rm (volumes are kept)' \
+		'  down-volumes  Stop and remove $(CONTAINER) and delete $(DATA_VOLUME) and $(WORK_VOLUME)' \
 		'  status  Show $(CONTAINER) status' \
 		'  logs    Follow container logs' \
 		'  ssh     SSH into $(CONTAINER) with the test PEM key' \
 		'' \
 		'Variables (override on the command line):' \
 		'  DOCKER=$(DOCKER)' \
-		'  BASE_IMAGE=$(BASE_IMAGE)' \
 		'  IMAGE=$(IMAGE)' \
 		'  CONTAINER=$(CONTAINER)' \
 		'  BIND_IP=$(BIND_IP)' \
@@ -50,7 +49,7 @@ help:
 		'  REGISTRY_MIRRORS=$(REGISTRY_MIRRORS)'
 
 pull:
-	$(DOCKER) pull $(BASE_IMAGE)
+	$(DOCKER) pull "$$(awk '$$1 == "FROM" { sub(/\r$$/, "", $$2); print $$2; exit }' dockerfile)"
 
 build:
 	@test -f "$(SSH_PUBKEY)" || { echo "missing public key: $(SSH_PUBKEY)" >&2; exit 1; }
@@ -76,6 +75,27 @@ rm:
 	-$(DOCKER) rm -f $(CONTAINER)
 
 down: stop rm
+
+down-volumes:
+	@set -e; \
+	containers="$$( $(DOCKER) ps -a --format '{{.Names}} {{.ID}}' )"; \
+	container_id="$$(printf '%s\n' "$$containers" | awk -v name="$(CONTAINER)" '$$1 == name { print $$2 }')"; \
+	if [ -n "$$container_id" ]; then \
+		mounts="$$( $(DOCKER) container inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Destination .Name}}{{end}}{{end}}' "$$container_id" )"; \
+		if ! printf '%s\n' "$$mounts" | grep -Fxq -- '/var/lib/docker $(DATA_VOLUME)' || \
+		   ! printf '%s\n' "$$mounts" | grep -Fxq -- '/workspace $(WORK_VOLUME)'; then \
+			echo 'Volume names do not match the container mounts. Set DATA_VOLUME and WORK_VOLUME to the names used for make run.' >&2; \
+			exit 1; \
+		fi; \
+		$(DOCKER) stop "$$container_id"; \
+		$(DOCKER) rm "$$container_id"; \
+	fi; \
+	volumes="$$( $(DOCKER) volume ls --format '{{.Name}}' )"; \
+	for volume in $$volumes; do \
+		case "$$volume" in \
+			'$(DATA_VOLUME)'|'$(WORK_VOLUME)') $(DOCKER) volume rm -- "$$volume" ;; \
+		esac; \
+	done
 
 status:
 	$(DOCKER) ps -a --filter name=$(CONTAINER) --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'

@@ -36,7 +36,7 @@ chmod 600 dindbox.pem
 | `HTTP_PORT` | `7080` | `0.0.0.0:7080 -> 容器 80` |
 | `HTTPS_PORT` | `7433` | `0.0.0.0:7433 -> 容器 443` |
 
-跨机器使用时可覆盖：
+只从 Docker 宿主机访问时，可以绑定到回环地址：
 
 ```bash
 make BIND_IP=127.0.0.1 run
@@ -48,8 +48,8 @@ make BIND_IP=127.0.0.1 run
 
 | 变量 | 默认值 | 容器路径 |
 |---|---|---|
-| `DATA_VOLUME` | `svc-dind-test-data` | `/var/lib/docker` |
-| `WORK_VOLUME` | `svc-dind-test-work` | `/workspace` |
+| `DATA_VOLUME` | `dindbox-test-data` | `/var/lib/docker` |
+| `WORK_VOLUME` | `dindbox-test-work` | `/workspace` |
 
 `make run` 通过 `docker run -v` 使用这两个命名卷。**Docker 会在首次引用时自动创建不存在的命名卷**，Makefile 不预先执行 `docker volume create`。
 
@@ -60,27 +60,27 @@ make BIND_IP=127.0.0.1 run
 
 同一个 `DATA_VOLUME` 不能同时挂载给两个 dindbox 容器。重建前先执行 `make down`，确认旧容器已经停止。
 
-如需显式创建（可选，命令是幂等的）：
+测试结束后，用 `make down` 保留现场，或用 `make down-volumes` 移除容器及两个命名卷。删除卷会永久清除内层 Docker 数据和 `/workspace` 中的文件。启动时覆盖了容器名或卷名，清理时传入相同的值：
 
 ```bash
-docker volume create svc-dind-test-data
-docker volume create svc-dind-test-work
+make CONTAINER=dindbox-demo DATA_VOLUME=dindbox-demo-data WORK_VOLUME=dindbox-demo-work down-volumes
 ```
 
-删除卷会丢失内层 Docker 数据，属于破坏性操作；Makefile 不提供删除卷的 target，需由操作者手工执行 `docker volume rm`，并自行确认卷名。
+容器存在时，`make down-volumes` 会先核对它实际挂载的卷名。已用 `make down` 移除容器时，也可以用 `make down-volumes` 删除指定卷。旧版本创建的卷会留在 Docker 中，仍可通过原卷名复用。
 
 ## 常用命令
 
 ```bash
-make pull       # 拉取基础镜像
-make build      # 构建 dindbox:latest
-make run        # 构建并启动 dindbox
-make ssh        # 使用测试 PEM 密钥登录
-make status     # 查看容器状态
-make logs       # 查看日志
-make stop       # 停止容器
-make rm         # 移除容器，保留数据卷
-make down       # stop + rm，保留数据卷
+make pull           # 拉取 dockerfile 指定的基础镜像
+make build          # 构建 dindbox:latest
+make run            # 构建并启动 dindbox
+make ssh            # 使用测试 PEM 密钥登录
+make status         # 查看容器状态
+make logs           # 查看日志
+make stop           # 停止容器
+make rm             # 移除容器，保留数据卷
+make down           # 停止并移除容器，保留数据卷
+make down-volumes   # 移除容器并永久删除两个测试卷
 ```
 
 ## 镜像内工具
