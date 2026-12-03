@@ -1,72 +1,41 @@
-# dindbox 运行说明
+# dindbox
 
-`dindbox/` 是独立的测试仓库，用于构建临时 DinD 容器；镜像和容器默认仍命名为 `dindbox`。完整设计、安全警告和参数说明见 [dindbox-PR.md](dindbox-PR.md)。
+dindbox 为正在开发的容器项目提供可随时重建的 Docker-in-Docker（DinD）测试环境。你可以通过 SSH 进入容器，在内层 Docker 中构建镜像、启动服务并排查问题，测试结束后再决定保留或清空状态。
 
-## 默认登录
+> 仅在隔离测试网络中运行可信项目。dindbox 使用 `--privileged`，默认将端口绑定到 `0.0.0.0`，SSH 使用公开的测试凭据。
 
-仓库内提供测试用 PEM 密钥对：
+## 快速开始
 
-```text
-dindbox.pem       # 私钥，测试专用
-dindbox.pem.pub   # 公钥，构建时写入镜像
+在仓库根目录运行 `make run`，它会构建 `dindbox:latest` 并启动测试容器。
+
+```bash
+make run
 ```
 
-默认使用密钥登录：
+从宿主机登录
 
 ```bash
 make ssh
-# 等价于：ssh -i dindbox.pem -p 7022 root@127.0.0.1
 ```
 
-如果从 Linux/macOS 检出仓库，先执行：
+从其他机器登录
 
 ```bash
-chmod 600 dindbox.pem
+# 使用便捷入口
+make SSH_HOST=宿主机地址 ssh
+
+# 使用密码登录（密码为 test）
+ssh -p 7022 root@宿主机地址
+
+# 使用密钥登录（适合自动化测试）
+ssh -p 7022 -i ./dindbox.pem root@宿主机地址
 ```
 
-密码登录仍保留为兜底：用户 `root`，密码 `test`。该密钥和密码只用于隔离测试环境，不要用于生产。
-
-## 默认绑定
-
-`BIND_IP` 默认是 `0.0.0.0`：
-
-| 变量 | 默认值 | 映射 |
-|---|---|---|
-| `SSH_PORT` | `7022` | `0.0.0.0:7022 -> 容器 22` |
-| `HTTP_PORT` | `7080` | `0.0.0.0:7080 -> 容器 80` |
-| `HTTPS_PORT` | `7433` | `0.0.0.0:7433 -> 容器 443` |
-
-只从 Docker 宿主机访问时，可以绑定到回环地址：
+停止并移除容器
 
 ```bash
-make BIND_IP=127.0.0.1 run
+make down
 ```
-
-## 数据卷
-
-`makefile` 中的默认卷：
-
-| 变量 | 默认值 | 容器路径 |
-|---|---|---|
-| `DATA_VOLUME` | `dindbox-test-data` | `/var/lib/docker` |
-| `WORK_VOLUME` | `dindbox-test-work` | `/workspace` |
-
-`make run` 通过 `docker run -v` 使用这两个命名卷。**Docker 会在首次引用时自动创建不存在的命名卷**，Makefile 不预先执行 `docker volume create`。
-
-`make stop`、`make rm`、`make down` 只操作容器，不删除卷。复用相同卷名会保留：
-
-- 内层 Docker 的镜像、容器、网络和相关数据；
-- `/workspace` 中的测试文件。
-
-同一个 `DATA_VOLUME` 不能同时挂载给两个 dindbox 容器。重建前先执行 `make down`，确认旧容器已经停止。
-
-测试结束后，用 `make down` 保留现场，或用 `make down-volumes` 移除容器及两个命名卷。删除卷会永久清除内层 Docker 数据和 `/workspace` 中的文件。启动时覆盖了容器名或卷名，清理时传入相同的值：
-
-```bash
-make CONTAINER=dindbox-demo DATA_VOLUME=dindbox-demo-data WORK_VOLUME=dindbox-demo-work down-volumes
-```
-
-容器存在时，`make down-volumes` 会先核对它实际挂载的卷名。已用 `make down` 移除容器时，也可以用 `make down-volumes` 删除指定卷。旧版本创建的卷会留在 Docker 中，仍可通过原卷名复用。
 
 ## 常用命令
 
@@ -83,22 +52,44 @@ make down           # 停止并移除容器，保留数据卷
 make down-volumes   # 移除容器并永久删除两个测试卷
 ```
 
-## 镜像内工具
+## 保留或清空测试环境
 
-除 DinD 基础环境外，镜像还包含 `git`、`vim`、`nano`、`less`、`jq`、`htop`、`iproute2`、`net-tools`、`bind-tools`、`rsync`、`unzip`、`python3`、`sqlite`、`socat` 等常用排查工具。完整列表见 [dockerfile](dockerfile)。
+| 命令 | 容器 | 数据卷 |
+|---|---|---|
+| `make down` | 停止并移除 | 保留，下一次 `make run` 可继续使用 |
+| `make down-volumes` | 停止并移除 | 永久删除内层 Docker 数据和工作目录 |
 
-## Shell 别名与 Git 凭据缓存
+`make run` 会自动创建缺少的命名卷。
 
-镜像会把 `.bash_aliases` 复制到 `/root/.bash_aliases`。root 登录 shell 设为 `/bin/bash`，`/root/.bash_profile` 加载 `/root/.bashrc`，后者再加载 `.bash_aliases`。该文件只放 shell 别名，不放 Git 配置。
+| 变量 | 默认卷名 | 用途 |
+|---|---|---|
+| `DATA_VOLUME` | `dindbox-test-data` | `/var/lib/docker`，保存内层镜像、容器、网络及相关数据 |
+| `WORK_VOLUME` | `dindbox-test-work` | `/workspace`，保存项目文件和测试产物 |
 
-Git 凭据缓存由镜像构建阶段设置：
+覆盖过 `CONTAINER`、`DATA_VOLUME` 或 `WORK_VOLUME` 时，清理要传入与启动时相同的值。下面以 `dindbox-demo` 实例为例。
 
 ```bash
-git config --global credential.helper 'cache --timeout=7200'
+make CONTAINER=dindbox-demo \
+    DATA_VOLUME=dindbox-demo-data \
+    WORK_VOLUME=dindbox-demo-work down-volumes
 ```
 
-即凭据在内存中缓存 2 小时；如需调整，在容器内重新执行 `git config --global ...`。
+一个 Docker 数据卷同时只能供一个 dindbox 实例使用。容器已经移除时，`make down-volumes` 仍可清理指定卷。默认卷改名前创建的卷仍可通过原卷名复用。
 
-## 安全提醒
+## 端口映射
 
-镜像使用 `--privileged`、root 密码 `test`，并提交测试用私钥；只允许在隔离测试网络中使用。
+| 用途 | 宿主机 → dindbox | 变量 |
+|---|---|---|
+| SSH | `7022 → 22` | `SSH_PORT` |
+| HTTP | `7080 → 80` | `HTTP_PORT` |
+| HTTPS | `7433 → 443` | `HTTPS_PORT` |
+
+宿主机绑定地址由 `BIND_IP` 控制。内层使用 `-p 80:8080` 时，访问链路为 `宿主机:7080 → dindbox:80 → 应用:8080`。
+
+## 配置与排障
+
+- `make help` 查看命令与变量。
+- `make ssh` 默认以 `root` 使用 `dindbox.pem` 登录，备用密码为 `test`。
+- `make status` 查状态，`make logs` 看日志。
+
+镜像、启动流程与维护验证见 [设计说明](docs/design.md)。
