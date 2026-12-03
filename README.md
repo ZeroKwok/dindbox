@@ -1,6 +1,6 @@
-# dinbox 运行说明
+# dindbox 运行说明
 
-`dinbox/` 是独立的测试仓库，用于构建临时 DinD 容器；镜像和容器默认仍命名为 `dindbox`。完整设计、安全警告和参数说明见 [dinbox-PR.md](dinbox-PR.md)。
+`dindbox/` 是独立的测试仓库，用于构建临时 DinD 容器；镜像和容器默认仍命名为 `dindbox`。完整设计、安全警告和参数说明见 [dindbox-PR.md](dindbox-PR.md)。
 
 ## 默认登录
 
@@ -86,6 +86,18 @@ make down       # stop + rm，保留数据卷
 ## 镜像内工具
 
 除 DinD 基础环境外，镜像还包含 `git`、`vim`、`nano`、`less`、`jq`、`htop`、`iproute2`、`net-tools`、`bind-tools`、`rsync`、`unzip`、`python3`、`sqlite`、`socat` 等常用排查工具。完整列表见 [dockerfile](dockerfile)。
+
+## Shell 别名与 Git 凭据缓存
+
+镜像会把 `.bash_aliases` 复制到 `/root/.bash_aliases`。root 登录 shell 设为 `/bin/bash`，`/root/.bash_profile` 加载 `/root/.bashrc`，后者再加载 `.bash_aliases`。该文件只放 shell 别名，不放 Git 配置。
+
+Git 凭据缓存由镜像构建阶段设置：
+
+```bash
+git config --global credential.helper 'cache --timeout=7200'
+```
+
+即凭据在内存中缓存 2 小时；如需调整，在容器内重新执行 `git config --global ...`。
 
 ## 安全提醒
 

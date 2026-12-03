@@ -41,6 +41,14 @@ RUN apk add --no-cache \
 COPY ${SSH_PUBKEY} /root/.ssh/authorized_keys
 RUN chmod 600 /root/.ssh/authorized_keys
 
+COPY .bash_aliases /root/.bash_aliases
+RUN chmod 0644 /root/.bash_aliases \
+    && touch /root/.bashrc /root/.bash_profile \
+    && printf '\n[ -f ~/.bash_aliases ] && . ~/.bash_aliases\n' >> /root/.bashrc \
+    && printf '\n[ -f ~/.bashrc ] && . ~/.bashrc\n' >> /root/.bash_profile \
+    && usermod -s /bin/bash root \
+    && git config --global credential.helper 'cache --timeout=7200'
+
 RUN printf '%s\n' \
         'Port 22' \
         'PermitRootLogin yes' \

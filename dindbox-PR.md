@@ -1,8 +1,8 @@
-# dinbox：临时 DinD 测试容器
+# dindbox：临时 DinD 测试容器
 
-`dinbox` 是一个**仅用于测试**的 Docker-in-Docker 容器构建目录，便于在内网机器上复现独立的 Docker/Swarm 环境。
+`dindbox` 是一个**仅用于测试**的 Docker-in-Docker 容器构建目录，便于在内网机器上复现独立的 Docker/Swarm 环境。
 
-目录名按用户要求使用 `dinbox`；镜像和容器默认仍命名为 **`dindbox`**，以兼容现有测试环境。日常运行命令和数据卷说明见 [README.md](README.md)。
+目录名按用户要求使用 `dindbox`；镜像和容器默认仍命名为 **`dindbox`**，以兼容现有测试环境。日常运行命令和数据卷说明见 [README.md](README.md)。
 
 ## 安全警告
 
@@ -20,9 +20,10 @@
 ## 文件
 
 ```text
-dinbox/
+dindbox/
 ├─ README.md          # 运行速查与数据卷说明
-├─ dinbox-PR.md       # 本设计说明
+├─ dindbox-PR.md       # 本设计说明
+├─ .bash_aliases      # shell 别名，仅用于交互式 bash
 ├─ dockerfile         # 测试镜像定义
 ├─ makefile           # 拉取、构建、运行、停止、移除、SSH
 ├─ .dockerignore      # 构建时不发送私钥和日志
@@ -99,6 +100,8 @@ make SSH_PUBKEY=another-key.pub build
 - 基础镜像：`docker:29.1.3-dind`；
 - 安装常用测试工具：`bash`、`git`、`vim`、`nano`、`less`、`jq`、`htop`、`iproute2`、`net-tools`、`bind-tools`、`rsync`、`unzip`、`python3`、`sqlite`、`socat` 等；
 - 设置 root 密码为 `test`；
+- 复制 `.bash_aliases` 到 `/root/.bash_aliases`；root 登录 shell 设为 `/bin/bash`，`.bash_profile` 加载 `.bashrc`，`.bashrc` 再加载别名文件；
+- 在镜像构建时设置 Git 凭据内存缓存：`credential.helper='cache --timeout=7200'`（2 小时）；
 - 写入支持 root + 密码 + 公钥登录的 `sshd_config`；
 - 删除基础镜像内预生成的 SSH host key，启动时重新生成；
 - 入口脚本同时启动 `dockerd "$@"` 和 `/usr/sbin/sshd -D -e`；
