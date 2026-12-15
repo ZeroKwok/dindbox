@@ -12,11 +12,12 @@
 
 - [Dockerfile](../dockerfile) 的 `FROM` 定义基础镜像，`make pull` 从同一行读取镜像名。`make build` 使用 `SSH_PUBKEY` 将公钥写入 `/root/.ssh/authorized_keys`。[.dockerignore](../.dockerignore) 将仓库自带的测试私钥排除在构建上下文之外。
 - 镜像提供 Bash、OpenSSH、Git、Python、jq、Vim 和常用网络诊断工具。
+- 构建时使用 `ssh-keygen -A` 生成 SSH 主机密钥，容器重建时沿用同一镜像中的主机密钥。
 - root 使用 Bash 登录，`.bash_profile` 加载 `.bashrc`，后者加载 [.bash_aliases](../.bash_aliases)。Git 的 `credential.helper` 在构建时设为 `cache --timeout=7200`，凭据在内存中缓存两小时。
 
 ## 启动与退出
 
-[入口脚本](../dindbox-entrypoint.sh) 作为容器的主进程运行。它在启动时生成缺失的 SSH 主机密钥、清除残留的 Docker PID 文件，然后在后台运行 `dockerd` 和 `sshd`。Makefile 传入的 `REGISTRY_MIRRORS` 参数在这里交给内层 `dockerd`。
+[入口脚本](../dindbox-entrypoint.sh) 作为容器的主进程运行。它在启动时清除残留的 Docker PID 文件，然后在后台运行 `dockerd` 和 `sshd`。Makefile 传入的 `REGISTRY_MIRRORS` 参数在这里交给内层 `dockerd`。
 
 脚本每两秒检查两个子进程。如果其中一个退出，或容器主进程收到 `TERM`、`INT`，脚本会向两个子进程发送终止信号，退出前等待 `sshd`。
 

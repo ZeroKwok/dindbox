@@ -105,6 +105,7 @@ logs:
 
 ssh:
 	@test -f "$(SSH_KEY)" || { echo "missing private key: $(SSH_KEY)" >&2; exit 1; }
+	@chmod 600 "$(SSH_KEY)"
 	ssh -i "$(SSH_KEY)" -p $(SSH_PORT) \
 		-o StrictHostKeyChecking=no \
 		-o UserKnownHostsFile=/dev/null \

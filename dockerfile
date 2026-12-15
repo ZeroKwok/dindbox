@@ -36,7 +36,7 @@ RUN apk add --no-cache \
     && echo 'root:test' | chpasswd \
     && mkdir -p /run/sshd /root/.ssh \
     && chmod 700 /root/.ssh \
-    && rm -f /etc/ssh/ssh_host_*
+    && ssh-keygen -A
 
 COPY ${SSH_PUBKEY} /root/.ssh/authorized_keys
 RUN chmod 600 /root/.ssh/authorized_keys

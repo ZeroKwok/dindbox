@@ -3,7 +3,6 @@ set -eu
 
 mkdir -p /run/sshd /root/.ssh
 chmod 700 /root/.ssh
-ssh-keygen -A
 rm -f /var/run/docker.pid
 
 dockerd "$@" &
