@@ -56,6 +56,7 @@ RUN printf '%s\n' \
         'KbdInteractiveAuthentication no' \
         'PubkeyAuthentication yes' \
         'AuthorizedKeysFile .ssh/authorized_keys' \
+        'Subsystem sftp internal-sftp' \
         > /etc/ssh/sshd_config
 
 COPY dindbox-entrypoint.sh /usr/local/bin/dindbox-entrypoint.sh
