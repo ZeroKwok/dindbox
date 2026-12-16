@@ -15,6 +15,7 @@ RUN apk add --no-cache \
         htop \
         iproute2 \
         jq \
+        just \
         less \
         make \
         nano \
