@@ -11,12 +11,15 @@ dockerd_pid=$!
 /usr/sbin/sshd -D -e &
 sshd_pid=$!
 
+/usr/sbin/crond -f &
+crond_pid=$!
+
 cleanup() {
-    kill "$sshd_pid" "$dockerd_pid" 2>/dev/null || true
+    kill "$sshd_pid" "$dockerd_pid" "$crond_pid" 2>/dev/null || true
 }
 trap cleanup TERM INT
 
-while kill -0 "$dockerd_pid" 2>/dev/null && kill -0 "$sshd_pid" 2>/dev/null; do
+while kill -0 "$dockerd_pid" 2>/dev/null && kill -0 "$sshd_pid" 2>/dev/null && kill -0 "$crond_pid" 2>/dev/null; do
     sleep 2
 done
 

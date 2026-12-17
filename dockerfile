@@ -8,6 +8,8 @@ RUN apk add --no-cache \
         bash \
         bind-tools \
         ca-certificates \
+        coreutils \
+        cronie \
         curl \
         file \
         git \
