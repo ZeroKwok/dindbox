@@ -8,6 +8,8 @@
 
 `/var/lib/docker` 和 `/workspace` 各用一个命名卷，生命周期独立于容器。`make down` 移除容器并保留卷。`make down-volumes` 在容器存在时核对这两个挂载，成功移除容器后再删除指定的卷。用法见 [保留或清空测试环境](../README.md#保留或清空测试环境)。
 
+同一宿主机可运行多个实例：`PREFIX` 为容器名、hostname 和命名卷添加前缀（如 `PREFIX=lab1` 生成 `lab1-dindbox`、`lab1-dindbox-test-data`、`lab1-dindbox-test-work`）；`PORT_BASE` 默认 `7000`，按 `+22`、`+80`、`+433` 计算 SSH、HTTP 和 HTTPS 端口。前缀只允许小写字母、数字和连字符，长度不超过 55；`PORT_BASE` 范围 `1..65102`。各实例共用 `dindbox:latest` 镜像，通过各自的命名卷隔离内层 Docker 状态，单个端口变量仍可显式覆盖。
+
 ## 镜像构建
 
 - [Dockerfile](../dockerfile) 的 `FROM` 定义基础镜像，`make pull` 从同一行读取镜像名。`make build` 使用 `SSH_PUBKEY` 将公钥写入 `/root/.ssh/authorized_keys`。[.dockerignore](../.dockerignore) 将仓库自带的测试私钥排除在构建上下文之外。
@@ -31,4 +33,4 @@ docker exec dindbox docker info --format '{{.ServerVersion}} {{.Driver}} {{.Oper
 docker exec dindbox sshd -T | grep -E '^(permitrootlogin|passwordauthentication|pubkeyauthentication) '
 ```
 
-最后用 `make ssh` 登录，在 SSH 会话中运行 `docker info`，确认通过日常入口也能访问内层 Docker。
+最后用 `make ssh` 登录，在 SSH 会话中运行 `docker info`，确认通过日常入口也能访问内层 Docker。验证多实例时，对操作命令传入相同的 `PREFIX` 和 `PORT_BASE`（`ssh` 需要相同的 `PORT_BASE`，其余容器操作只需要相同的 `PREFIX`）。

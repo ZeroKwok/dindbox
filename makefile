@@ -3,22 +3,26 @@ SHELL := /bin/sh
 DOCKER ?= docker
 
 IMAGE ?= dindbox:latest
-CONTAINER ?= dindbox
 
+PREFIX ?=
+NAMESPACE := $(if $(strip $(PREFIX)),$(strip $(PREFIX))-)
+CONTAINER ?= $(NAMESPACE)dindbox
+
+PORT_BASE ?= 7000
 BIND_IP ?= 0.0.0.0
-SSH_PORT ?= 7022
-HTTP_PORT ?= 7080
-HTTPS_PORT ?= 7433
+SSH_PORT ?= $(shell expr $(PORT_BASE) + 22)
+HTTP_PORT ?= $(shell expr $(PORT_BASE) + 80)
+HTTPS_PORT ?= $(shell expr $(PORT_BASE) + 433)
 SSH_HOST ?= 127.0.0.1
 SSH_KEY ?= dindbox.pem
 SSH_PUBKEY ?= dindbox.pem.pub
 
-DATA_VOLUME ?= dindbox-test-data
-WORK_VOLUME ?= dindbox-test-work
+DATA_VOLUME ?= $(NAMESPACE)dindbox-test-data
+WORK_VOLUME ?= $(NAMESPACE)dindbox-test-work
 
 REGISTRY_MIRRORS ?= --registry-mirror=https://docker.1ms.run/ --registry-mirror=https://dockerproxy.net/ --registry-mirror=https://proxy.vvvv.ee/ --registry-mirror=https://dockerproxy.link/
 
-.PHONY: help pull build run stop rm down down-volumes status logs ssh
+.PHONY: help validate pull build run stop rm down down-volumes status logs ssh
 
 help:
 	@printf '%s\n' \
@@ -36,6 +40,8 @@ help:
 		'  ssh     SSH into $(CONTAINER) with the test PEM key' \
 		'' \
 		'Variables (override on the command line):' \
+		'  PREFIX=$(PREFIX)  (optional namespace; e.g. PREFIX=lab1 gives lab1-dindbox)' \
+		'  PORT_BASE=$(PORT_BASE)  (SSH=PORT_BASE+22, HTTP=PORT_BASE+80, HTTPS=PORT_BASE+433)' \
 		'  DOCKER=$(DOCKER)' \
 		'  IMAGE=$(IMAGE)' \
 		'  CONTAINER=$(CONTAINER)' \
@@ -46,7 +52,26 @@ help:
 		'  SSH_PUBKEY=$(SSH_PUBKEY)' \
 		'  DATA_VOLUME=$(DATA_VOLUME)' \
 		'  WORK_VOLUME=$(WORK_VOLUME)' \
-		'  REGISTRY_MIRRORS=$(REGISTRY_MIRRORS)'
+		'  REGISTRY_MIRRORS=$(REGISTRY_MIRRORS)' \
+		'' \
+		'Multiple instances:' \
+		'  make run PREFIX=lab1 PORT_BASE=8000' \
+		'  make ssh PREFIX=lab1 PORT_BASE=8000'
+
+validate:
+	@if [ -n "$(PREFIX)" ]; then \
+		printf '%s\n' "$(PREFIX)" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,53}[a-z0-9])?$$' || { \
+			echo "invalid PREFIX: $(PREFIX) (use lowercase letters, digits, and hyphens; max 55 chars)" >&2; \
+			exit 1; \
+		}; \
+	fi
+	@case "$(PORT_BASE)" in \
+		''|*[!0-9]*) echo "invalid PORT_BASE: $(PORT_BASE) (expected integer 1..65102)" >&2; exit 1 ;; \
+	esac
+	@if [ "$(PORT_BASE)" -lt 1 ] || [ "$(PORT_BASE)" -gt 65102 ]; then \
+		echo "invalid PORT_BASE: $(PORT_BASE) (expected integer 1..65102)" >&2; \
+		exit 1; \
+	fi
 
 pull:
 	$(DOCKER) pull "$$(awk '$$1 == "FROM" { sub(/\r$$/, "", $$2); print $$2; exit }' dockerfile)"
@@ -55,7 +80,7 @@ build:
 	@test -f "$(SSH_PUBKEY)" || { echo "missing public key: $(SSH_PUBKEY)" >&2; exit 1; }
 	$(DOCKER) build -f dockerfile --build-arg SSH_PUBKEY="$(SSH_PUBKEY)" -t $(IMAGE) .
 
-run: build
+run: validate build
 	$(DOCKER) run -d \
 		--name $(CONTAINER) \
 		--hostname $(CONTAINER) \
@@ -68,15 +93,15 @@ run: build
 		-v $(WORK_VOLUME):/workspace \
 		$(IMAGE) $(REGISTRY_MIRRORS)
 
-stop:
+stop: validate
 	-$(DOCKER) stop $(CONTAINER)
 
-rm:
+rm: validate
 	-$(DOCKER) rm -f $(CONTAINER)
 
 down: stop rm
 
-down-volumes:
+down-volumes: validate
 	@set -e; \
 	containers="$$( $(DOCKER) ps -a --format '{{.Names}} {{.ID}}' )"; \
 	container_id="$$(printf '%s\n' "$$containers" | awk -v name="$(CONTAINER)" '$$1 == name { print $$2 }')"; \
@@ -97,13 +122,13 @@ down-volumes:
 		esac; \
 	done
 
-status:
-	$(DOCKER) ps -a --filter name=$(CONTAINER) --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+status: validate
+	$(DOCKER) ps -a --filter "name=^/$(CONTAINER)$$" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
-logs:
+logs: validate
 	$(DOCKER) logs --tail=200 -f $(CONTAINER)
 
-ssh:
+ssh: validate
 	@test -f "$(SSH_KEY)" || { echo "missing private key: $(SSH_KEY)" >&2; exit 1; }
 	@chmod 600 "$(SSH_KEY)"
 	ssh -i "$(SSH_KEY)" -p $(SSH_PORT) \
