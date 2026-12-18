@@ -7,39 +7,75 @@ ARG SSH_PUBKEY=dindbox.pem.pub
 RUN apk add --no-cache \
         bash \
         bash-completion \
+        bc \
         bind-tools \
+        blkid \
+        bzip2 \
         ca-certificates \
         coreutils \
         cronie \
         curl \
+        dmesg \
+        diffutils \
+        dos2unix \
         file \
+        findmnt \
+        findutils \
+        flock \
+        fstrim \
+        gawk \
         git \
         git-bash-completion \
         grep \
         gzip \
+        hexdump \
         htop \
         iproute2 \
+        iputils \
         jq \
         just \
         less \
+        logger \
+        losetup \
+        lscpu \
+        lsblk \
+        lsof \
         make \
+        mount \
         nano \
         net-tools \
+        netcat-openbsd \
         openssh-client \
         openssh-server \
         openssl \
+        patch \
         procps \
+        psmisc \
         python3 \
         rrsync \
         rsync \
+        sed \
+        setpriv \
         shadow \
         socat \
         sqlite \
         tar \
+        traceroute \
+        tree \
         tzdata \
+        umount \
         unzip \
+        util-linux-bash-completion \
+        util-linux-misc \
+        uuidgen \
         vim \
         wget \
+        which \
+        whois \
+        wipefs \
+        xz \
+        zip \
+        zstd \
     && echo 'root:test' | chpasswd \
     && mkdir -p /run/sshd /root/.ssh \
     && chmod 700 /root/.ssh \
