@@ -6,6 +6,7 @@ ARG SSH_PUBKEY=dindbox.pem.pub
 
 RUN apk add --no-cache \
         bash \
+        bash-completion \
         bind-tools \
         ca-certificates \
         coreutils \
@@ -13,6 +14,8 @@ RUN apk add --no-cache \
         curl \
         file \
         git \
+        git-bash-completion \
+        grep \
         gzip \
         htop \
         iproute2 \
@@ -27,6 +30,7 @@ RUN apk add --no-cache \
         openssl \
         procps \
         python3 \
+        rrsync \
         rsync \
         shadow \
         socat \
@@ -47,10 +51,15 @@ RUN chmod 600 /root/.ssh/authorized_keys
 COPY .bash_aliases /root/.bash_aliases
 RUN chmod 0644 /root/.bash_aliases \
     && touch /root/.bashrc /root/.bash_profile \
-    && printf '\n[ -f ~/.bash_aliases ] && . ~/.bash_aliases\n' >> /root/.bashrc \
+    && printf '%s\n' \
+        '[ -f ~/.bash_aliases ] && . ~/.bash_aliases' \
+        '[ -r /etc/bash/bash_completion.sh ] && . /etc/bash/bash_completion.sh' \
+        "PS1='\\[\\e[32m\\]\\u@\\h\\[\\e[0m\\]:\\[\\e[34m\\]\\w\\[\\e[0m\\]\\\$ '" \
+        >> /root/.bashrc \
     && printf '\n[ -f ~/.bashrc ] && . ~/.bashrc\n' >> /root/.bash_profile \
     && usermod -s /bin/bash root \
-    && git config --global credential.helper 'cache --timeout=7200'
+    && git config --global credential.helper 'cache --timeout=7200' \
+    && git config --global color.ui auto
 
 RUN printf '%s\n' \
         'Port 22' \

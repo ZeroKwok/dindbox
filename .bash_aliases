@@ -1,4 +1,6 @@
-alias ll='ls -lah'
+alias ll='ls -lah --color=auto'
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
 alias gs='git status'
 alias gd='git diff'
 alias py='python3'
